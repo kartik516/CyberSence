@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>CyberSense AI Terminal</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    margin:0;
+    background:black;
+    color:#00ff00;
+    font-family: monospace;
+
+    overflow-y:auto;
+    overflow-x:hidden;
+}
+
+/* Hide scrollbar */
+::-webkit-scrollbar { width:0px; }
+body { scrollbar-width:none; }
+
+/* MATRIX */
+canvas#matrix {
+    position:fixed;
+    top:0;
+    left:0;
+    z-index:-1;
+    pointer-events:none;
+}
+
+/* TERMINAL */
+.terminal {
+    width:80%;
+    margin:auto;
+    margin-top:50px;
+    padding:20px;
+    border:1px solid #00ff00;
+    box-shadow:0 0 20px #00ff00;
+    background:rgba(0,0,0,0.85);
+
+    max-height:80vh;
+    overflow-y:auto;
+}
+
+.terminal::-webkit-scrollbar {
+    display:none;
+}
+
+/* INPUT */
+input {
+    width:70%;
+    padding:10px;
+    background:black;
+    border:1px solid #00ff00;
+    color:#00ff00;
+}
+
+/* BUTTON */
+button {
+    padding:10px;
+    border:1px solid #00ff00;
+    background:black;
+    color:#00ff00;
+    cursor:pointer;
+}
+
+button:hover {
+    background:#003300;
+}
+
+/* OUTPUT */
+#output {
+    white-space:pre-line;
+    margin-top:20px;
+}
+
+/* CURSOR */
+.cursor {
+    display:inline-block;
+    width:10px;
+    background:#00ff00;
+    margin-left:5px;
+    animation:blink 1s infinite;
+}
+
+@keyframes blink {
+    50% { opacity:0; }
+}
+</style>
+
+</head>
+<body>
+
+<!-- MATRIX BACKGROUND -->
+<canvas id="matrix"></canvas>
+
+<!-- SOUND -->
+<audio id="typeSound" src="https://www.soundjay.com/mechanical/keyboard-1.mp3"></audio>
+
+<div class="terminal">
+
+<h2>> CYBERSENSE AI TERMINAL<span class="cursor"></span></h2>
+
+<p>> Enter Command:</p>
+
+<input id="command" placeholder="scan https://example.com">
+<button onclick="runCommand()">EXECUTE</button>
+
+<pre id="output"></pre>
+
+<canvas id="chart" width="200" height="200"></canvas>
+
+</div>
+
+<script>
+
+// MATRIX EFFECT
+let canvas = document.getElementById("matrix");
+let ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let letters = "01";
+let fontSize = 14;
+let columns = canvas.width / fontSize;
+
+let drops = [];
+for (let i = 0; i < columns; i++) drops[i] = 1;
+
+function drawMatrix() {
+    ctx.fillStyle = "rgba(0,0,0,0.05)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#00ff00";
+    ctx.font = fontSize + "px monospace";
+
+    for (let i = 0; i < drops.length; i++) {
+        let text = letters[Math.floor(Math.random() * letters.length)];
+        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975)
+            drops[i] = 0;
+
+        drops[i]++;
+    }
+}
+
+setInterval(drawMatrix, 33);
+
+
+// TYPING EFFECT + SOUND
+function typeLine(text, delay) {
+    return new Promise(resolve => {
+        let i = 0;
+        let output = document.getElementById("output");
+        let sound = document.getElementById("typeSound");
+
+        let interval = setInterval(() => {
+            output.innerHTML += text[i];
+
+            try {
+                sound.currentTime = 0;
+                sound.play();
+            } catch(e) {}
+
+            i++;
+
+            output.scrollTop = output.scrollHeight;
+
+            if (i >= text.length) {
+                clearInterval(interval);
+                output.innerHTML += "\n";
+                resolve();
+            }
+        }, delay);
+    });
+}
+
+
+// COMMAND HANDLER
+async function runCommand() {
+    let cmd = document.getElementById("command").value;
+    let output = document.getElementById("output");
+
+    output.innerHTML += "\n> " + cmd + "\n";
+
+    if (cmd.startsWith("scan ")) {
+
+        let url = cmd.replace("scan ", "");
+
+        await typeLine("Initializing scan...", 20);
+        await typeLine("Loading AI modules...", 20);
+        await typeLine("Scanning: " + url, 20);
+
+        let res = await fetch("/check_url", {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({url})
+        });
+
+        let data = await res.json();
+
+        await typeLine("\n=== RESULT ===", 20);
+        await typeLine("Verdict: " + data.verdict, 20);
+        await typeLine("Risk Score: " + data.risk + "%", 20);
+
+        for (let key in data.features) {
+            await typeLine(key + ": " + (data.features[key] ? "⚠️" : "OK"), 20);
+        }
+
+        updateChart(data.risk);
+
+    } else if (cmd === "help") {
+
+        await typeLine("Commands:", 20);
+        await typeLine("scan <url> - Analyze website", 20);
+        await typeLine("clear - Clear terminal", 20);
+
+    } else if (cmd === "clear") {
+
+        output.innerHTML = "";
+
+    } else {
+
+        await typeLine("Unknown command. Type 'help'", 20);
+    }
+}
+
+
+// CHART
+let chart;
+
+function updateChart(risk) {
+    let ctx = document.getElementById("chart");
+
+    if (chart) chart.destroy();
+
+    chart = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+            labels: ["Risk", "Safe"],
+            datasets: [{
+                data: [risk, 100-risk]
+            }]
+        }
+    });
+}
+
+</script>
+
+</body>
+</html>

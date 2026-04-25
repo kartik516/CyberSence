@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Encryption Lab</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+<div class="nav">
+    <h2>🔐 Encryption Lab</h2>
+</div>
+
+<div class="container">
+
+    <h2>Secure Data Transformation</h2>
+
+    <input id="text" placeholder="Enter message">
+
+    <br>
+
+    <button onclick="encrypt()">Encrypt</button>
+    <button onclick="decrypt()">Decrypt</button>
+
+    <h3 id="result"></h3>
+
+    <div>
+        <p>🔍 This demonstrates how data is encoded before storage or transmission.</p>
+    </div>
+
+</div>
+
+<script>
+async function encrypt() {
+    let text = document.getElementById("text").value;
+
+    let res = await fetch("/encrypt", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({text})
+    });
+
+    let data = await res.json();
+    document.getElementById("result").innerText = data.result;
+}
+
+async function decrypt() {
+    let text = document.getElementById("text").value;
+
+    let res = await fetch("/decrypt", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({text})
+    });
+
+    let data = await res.json();
+    document.getElementById("result").innerText = data.result;
+}
+</script>
+
+</body>
+</html>
